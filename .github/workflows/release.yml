@@ -1,0 +1,56 @@
+# 构建 + SignPath 代码签名
+# 触发：推送 v* 标签，或手动 Run workflow
+# 前置配置见 README「代码签名（SignPath）」章节
+
+name: build-and-sign
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-sign:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release
+
+      # SignPath 要求产物先作为 GitHub Artifact 存在（upload-artifact v4+）
+      - name: Upload unsigned artifact
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: sunplug-monitor-unsigned
+          path: target/release/sunplug-monitor.exe
+
+      - name: Submit signing request
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          # 与 SignPath 网页端创建的 slug 保持一致
+          project-slug: sunplug-monitor
+          signing-policy-slug: release
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sunplug-monitor-signed
+          path: signed/

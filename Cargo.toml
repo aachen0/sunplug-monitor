@@ -1,0 +1,40 @@
+[package]
+name = "sunplug-monitor"
+version = "0.1.0"
+edition = "2021"
+description = "向日葵智能插座状态监测 - Windows 悬浮窗"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "system_fonts",
+    "clipboard",
+] }
+egui = "0.38"
+tray-icon = "0.29"
+muda = "0.22"
+ureq = { version = "3.6", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+winreg = "0.56"
+raw-window-handle = "0.6"
+tungstenite = "0.30"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
