@@ -433,19 +433,29 @@ fn token_tab(
 
     card(ui, "Token", |ui| {
         ui.horizontal(|ui| {
-            let edit = egui::TextEdit::singleline(&mut draft.token)
-                .password(!state.show_token)
-                .hint_text("粘贴 JWT Token 或包含 access_token 的 JSON")
-                .desired_width(f32::INFINITY);
-            ui.add(edit);
-            let toggle_text = if state.show_token { "隐藏" } else { "显示" };
-            if ui
-                .add(
-                    egui::Button::new(RichText::new(toggle_text).size(11.5).color(dim(ui)))
-                        .frame(false),
-                )
-                .clicked()
-            {
+            // 右对齐放置：先放「显示」按钮占住右侧，输入框吃剩余宽度。
+            // 不能反过来用 desired_width(INFINITY) 再加按钮——输入框会占满整行，
+            // 把按钮挤出内容区，ScrollArea 随内容扩张会连带撑大 max_rect、顶崩整个布局。
+            let mut toggle = false;
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let toggle_text = if state.show_token { "隐藏" } else { "显示" };
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new(toggle_text).size(11.5).color(dim(ui)))
+                            .frame(false),
+                    )
+                    .clicked()
+                {
+                    toggle = true;
+                }
+                ui.add(
+                    egui::TextEdit::singleline(&mut draft.token)
+                        .password(!state.show_token)
+                        .hint_text("粘贴 JWT Token 或包含 access_token 的 JSON")
+                        .desired_width(f32::INFINITY),
+                );
+            });
+            if toggle {
                 state.show_token = !state.show_token;
             }
         });

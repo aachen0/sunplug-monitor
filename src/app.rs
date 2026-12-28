@@ -30,6 +30,8 @@ pub struct App {
     settings_pos: Option<egui::Pos2>,
     /// 设置窗口目标位置（物理像素，子窗口自校正用）
     settings_phys: Option<(f32, f32)>,
+    /// 设置窗口磨玻璃已应用（窗口每次打开重建，需重新应用）
+    settings_glass_done: bool,
     draft: SettingsDraft,
     settings_ui: SettingsUiState,
 
@@ -90,6 +92,7 @@ impl App {
             settings_open: false,
             settings_pos: None,
             settings_phys: None,
+            settings_glass_done: false,
             draft,
             settings_ui: SettingsUiState::default(),
             devices: Vec::new(),
@@ -508,6 +511,8 @@ impl App {
         self.settings_ui = SettingsUiState::default();
         self.ctx_menu_open = false;
         self.settings_open = true;
+        // 子窗口关闭即销毁，重新打开需要重新应用磨玻璃
+        self.settings_glass_done = false;
 
         // 目标位置：悬浮窗居中，夹在其所在工作区内
         let ppp = ctx.pixels_per_point();
@@ -545,7 +550,7 @@ impl App {
     fn render_settings_viewport(&mut self, ctx: &egui::Context) {
         let builder = {
             let b = egui::ViewportBuilder::default()
-                .with_title("向日葵监控 - 设置")
+                .with_title(SETTINGS_TITLE)
                 .with_decorations(false)
                 .with_transparent(true)
                 .with_resizable(false)
@@ -607,6 +612,19 @@ impl App {
             };
             actions = ui_settings::show(ui, args);
         });
+
+        // 收敛（或放弃）后写回：否则每帧都以打开时的位置为目标重新校正，
+        // 窗口一拖走就被拉回悬浮窗中心，设置页永远无法拖动
+        self.settings_phys = target_phys;
+
+        // 与悬浮窗统一：设置窗口也应用磨玻璃（亚克力模糊 + 圆角）。
+        // 子窗口 HWND 无公开 API，按标题查找；每个打开周期只应用一次。
+        if !self.settings_glass_done {
+            if let Some(h) = win::find_window_by_title(SETTINGS_TITLE) {
+                win::apply_glass(h);
+                self.settings_glass_done = true;
+            }
+        }
 
         if close {
             self.close_settings(ctx);
@@ -995,6 +1013,9 @@ impl eframe::App for App {
         // 托盘图标随 Drop 移除
     }
 }
+
+/// 设置子窗口标题（同时用于按标题查找 HWND 应用磨玻璃）
+const SETTINGS_TITLE: &str = "向日葵监控 - 设置";
 
 fn settings_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("sunplug-settings")

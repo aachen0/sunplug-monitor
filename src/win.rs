@@ -69,6 +69,7 @@ mod imp {
         fn MonitorFromPoint(pt: POINT, dwFlags: u32) -> isize;
         fn GetMonitorInfoW(hMonitor: isize, lpmi: *mut MONITORINFO) -> i32;
         fn GetModuleHandleW(lpModuleName: *const u16) -> isize;
+        fn FindWindowW(lpClassName: *const u16, lpWindowName: *const u16) -> isize;
     }
 
     #[link(name = "kernel32")]
@@ -157,6 +158,16 @@ mod imp {
         }
     }
 
+    /// 按窗口标题查找顶层窗口（精确匹配），用于给子窗口应用磨玻璃
+    pub fn find_window_by_title(title: &str) -> Option<isize> {
+        let mut w: Vec<u16> = title.encode_utf16().collect();
+        w.push(0);
+        unsafe {
+            let hwnd = FindWindowW(std::ptr::null(), w.as_ptr());
+            (hwnd != 0).then_some(hwnd)
+        }
+    }
+
     /// 虚拟屏幕边界（覆盖所有显示器），用于校验窗口位置
     pub fn virtual_screen_bounds() -> (i32, i32, i32, i32) {
         // SM_XVIRTUALSCREEN=76, SM_YVIRTUALSCREEN=77,
@@ -208,6 +219,10 @@ pub fn hwnd_of(_: &eframe::Frame) -> Option<isize> {
 }
 #[cfg(not(windows))]
 pub fn apply_glass(_: isize) {}
+#[cfg(not(windows))]
+pub fn find_window_by_title(_: &str) -> Option<isize> {
+    None
+}
 #[cfg(not(windows))]
 pub fn virtual_screen_bounds() -> (i32, i32, i32, i32) {
     (0, 0, 1920, 1080)

@@ -198,6 +198,17 @@ pub fn ctx_menu_contents(ui: &mut egui::Ui, picked: &mut Option<&'static str>) -
     }
     let btn_w = text_w + 22.0;
 
+    // 分隔线必须固定为内容宽度：ui.separator() 会按 available 宽度分配，
+    // 把 min_rect 撑到当前窗口宽度，子窗口宽度就永远收缩不下来。
+    let sep = |ui: &mut egui::Ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(btn_w, 6.0), Sense::hover());
+        ui.painter().hline(
+            rect.x_range(),
+            rect.center().y,
+            ui.visuals().widgets.noninteractive.bg_stroke,
+        );
+    };
+
     egui::Frame::new()
         .fill(visuals.window_fill)
         .corner_radius(CornerRadius::same(8))
@@ -217,14 +228,14 @@ pub fn ctx_menu_contents(ui: &mut egui::Ui, picked: &mut Option<&'static str>) -
             {
                 *picked = Some("toggle");
             }
-            ui.separator();
+            sep(ui);
             if ui
                 .add_sized([btn_w, h], egui::Button::new("打开设置").frame(false))
                 .clicked()
             {
                 *picked = Some("settings");
             }
-            ui.separator();
+            sep(ui);
             if ui
                 .add_sized([btn_w, h], egui::Button::new("退出").frame(false))
                 .clicked()
